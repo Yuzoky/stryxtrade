@@ -30,7 +30,7 @@ function ouvrirMenu(oui) { panneau.classList.toggle('ouvert', oui); voile.hidden
 function plier() { if (petit()) return ouvrirMenu(false); const oui = document.body.classList.toggle('plie'); return localStorage.setItem('plie', oui ? '1' : ''); }
 
 function peindreMenu() {
-  const C = A.compte(), cristal = (hauteur) => h('img', { src: 'icones/cristal.webp', alt: '', style: { height: hauteur } });
+  const C = A.compte(), cristal = (hauteur) => h('img', { src: 'icones/boussole.svg', alt: '', style: { height: hauteur } });
   const entree = (id, texte, dessin) => { const ici = page === id; return h('button.entree', { class: ici ? 'actif' : '', 'aria-current': ici ? 'page' : null, title: texte, onclick: () => aller(id) }, dessin && h('span.case', icone(dessin)), h('span.mot', texte)); };
   const lignes = MENU.flatMap(([id, texte, sous]) => { const e = entree(id, texte, id), dedans = sous?.some(([x]) => x === page); if (dedans) e.classList.add('actif'); return dedans ? [e, h('div.sous', sous.map(([x, t]) => entree(x, t)))] : [e]; });
   const lisere = $('.lisere', panneau);

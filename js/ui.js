@@ -23,6 +23,6 @@ export function avatar(n, t = 52) { // petites bougies de cristal, une couleur p
 }
 export function dire(texte, ms = 3200) { const e = h('div.mot-bref', texte); $('#mots').append(e); setTimeout(() => e.remove(), ms); }
 export function fenetre(contenu, titre) { const d = h('dialog', { 'aria-label': titre }), b = verre('div.dedans', {}, (L) => ({ haut: L * .035 }), h('div.ligne.bout', h('h2', titre), h('button.case', { 'aria-label': 'Fermer', onclick: () => d.close() }, icone('fermer'))), contenu); d.append(b); d.onclick = (e) => e.target === d && d.close(); d.onclose = () => d.remove(); document.body.append(d); d.showModal(); return d; }
-export const attente = (texte = 'Je cherche les prix…') => h('div.attente', h('img', { src: 'icones/cristal.webp', alt: '' }), h('p', texte));
+export const attente = (texte = 'Je cherche les prix…') => h('div.attente', h('img', { src: 'icones/boussole.svg', alt: '' }), h('p', texte));
 export const argent = (x, signe) => `${signe && x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toLocaleString('fr-FR', { minimumFractionDigits: Math.abs(x) < 100 ? 2 : 0, maximumFractionDigits: Math.abs(x) < 100 ? 2 : 0 })} $`;
 export const grand = (x) => x >= 1e9 ? `${(x / 1e9).toLocaleString('fr-FR', { maximumFractionDigits: x >= 1e11 ? 0 : 1 })} milliards $` : x >= 1e6 ? `${(x / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} millions $` : `${Math.round(x || 0).toLocaleString('fr-FR')} $`;
