@@ -45,7 +45,7 @@ function peindreMenu() {
 }
 function faireBarre() {
   const fond = h('span.fond.verre'), b = (p, texte) => { const e = h('button.b', { onclick: () => aller(p) }, h('span.t', icone(p)), texte); e.dataset.p = p; return e; };
-  barre.append(fond, b('marche', 'Marché'), b('chances', 'Chances'), h('button.cristal', { 'aria-label': 'Ouvrir le menu', onclick: () => ouvrirMenu(true) }, h('img', { src: 'icones/cristal.webp', alt: '' })), b('jouer', 'Jouer'), b('apprendre', 'Apprendre'));
+  barre.append(fond, b('marche', 'Marché'), b('chances', 'Chances'), h('button.b', { onclick: () => ouvrirMenu(true) }, h('span.t', icone('menu')), 'Menu'), b('jouer', 'Jouer'), b('apprendre', 'Apprendre'));
   courber(fond, { rayon: 24, creux: { haut: 11 } });
 }
 
