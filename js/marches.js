@@ -14,9 +14,9 @@ CL|Pétrole américain|Un baril de WTI, 159 litres|avis=petrole long=petrole fon
 BRENTOIL|Pétrole Brent|Un baril de Brent, la référence en Europe|avis=petrole long=brent
 NATGAS|Gaz naturel|Le gaz américain, référence Henry Hub|avis=gaz long=gaz fonds=023651
 HO|Diesel|Un gallon de diesel, 3,8 litres, à New York|avis=petrole
-URNM|Mines d’uranium|Un fonds de sociétés qui extraient l’uranium|avis=uranium
+URNM|Mines d’uranium|Un fonds de sociétés qui extraient l’uranium|avis=uranium societe=1
 para:GDX|Mines d’or|Un fonds de sociétés qui extraient l’or|avis=or
-USAR|USA Rare Earth|Terres rares et aimants|`),
+USAR|USA Rare Earth|Terres rares et aimants|societe=1`),
   ...L('indices', `
 SP500|S&P 500|Les 500 plus grosses sociétés américaines|avis=sp500,indices long=sp500 fonds=13874A u=pts
 XYZ100|100 géants de la tech|Cent très grosses sociétés cotées aux États-Unis, surtout la tech|avis=nasdaq,techno fonds=209742 u=pts

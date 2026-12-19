@@ -77,7 +77,7 @@ export function crypto(E, [a, pool]) {
   /** Prépare la suite possible : les vrais moments du passé qui ressemblent le plus à la courbe affichée. */
   async function prevoir(moi) {
     const finies = B.slice(0, -1), mesure = mesures?.[duree]; suite = null; if (!mesure) return;
-    const autres = await Promise.all((fiche ? ['xyz:GOLD', 'xyz:SP500', 'xyz:CL'] : ['BTC', 'ETH']).filter((x) => x !== sigle).map((x) => X.bougies(x, duree, 1000).then((b) => ({ nom: ficheMarche(x)?.nom || x, B: b.slice(0, -1) })).catch(() => null))); if (fini || moi !== demande) return;
+    const autres = await Promise.all((fiche ? ['xyz:GOLD', 'xyz:SP500', 'xyz:CL'] : ['BTC', 'ETH']).filter((x) => x !== sigle).map((x) => X.bougies(x, duree, 1000, fiche ? 600 : 0).then((b) => ({ nom: ficheMarche(x)?.nom || x, B: b.slice(0, -1) })).catch(() => null))); if (fini || moi !== demande) return;
     const R = ressemblants(finies, [{ nom: fiche?.nom || sigle || info.nom, B: finies }, ...autres.filter(Boolean)]); if (R) suite = { R, H: histoires(R), mesure };
   }
   /** Chance que ça monte : mesurée sur le passé (tests/mesurer-suite.mjs). Rien si on a trop peu de périodes pour le savoir. */

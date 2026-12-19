@@ -55,9 +55,11 @@ export const marches = () => garde('marches', 20, async () => {
     return [{ ...m, prix: p, ouv: +x.prevDayPx || p, volume: +x.dayNtlVlm || 0, direct: true }];
   });
 });
-const bougiesMarche = async (s, duree, combien) => (await lire(HYPER, 15000, { type: 'candleSnapshot', req: { coin: s, interval: duree, startTime: Math.floor(Date.now() - combien * MS[duree]), endTime: Date.now() } })).map((k) => ({ t: k.t, o: +k.o, h: +k.h, l: +k.l, c: +k.c, v: +k.v * +k.c }));
+/** Une action divisée (1 devient 10) fait une fausse chute énorme : on ne garde que les bougies d'après. */
+const sansSaut = (B) => { for (let i = B.length - 1; i > 0; i--) { const b = B[i], x = B[i - 1].c / b.c; if (x > 2.4 || x < .42) return [{ ...b, o: b.c, h: b.c, l: b.c }, ...B.slice(i + 1)]; } return B; };
+const bougiesMarche = async (s, duree, combien) => sansSaut((await lire(HYPER, 15000, { type: 'candleSnapshot', req: { coin: s, interval: duree, startTime: Math.floor(Date.now() - combien * MS[duree]), endTime: Date.now() } })).map((k) => ({ t: k.t, o: +k.o, h: +k.h, l: +k.l, c: +k.c, v: +k.v * +k.c })));
 /** Petites courbes de la liste : gardées une heure, demandées une par une pour ne pas fatiguer le service. */
-const file = []; let enRoute = false, rafale = 12; setInterval(() => { rafale = Math.min(12, rafale + 1); }, 2500);
+const file = []; let enRoute = false, rafale = 12; setInterval(() => { rafale = Math.min(12, rafale + 1); }, 4000);
 export function petite(s, f) {
   let l = {}; try { l = JSON.parse(localStorage.getItem('g:petites')) || {}; } catch { /* vide */ }
   if (l[s] && Date.now() - l[s].t < 36e5) return f(l[s].v); file.push([s, f]); if (!enRoute) vider();
@@ -65,8 +67,8 @@ export function petite(s, f) {
 async function vider() {
   enRoute = true;
   while (file.length) {
-    if (rafale < 1) { await new Promise((r) => setTimeout(r, 800)); continue; } const [s, f] = file.shift(); rafale--;
-    try { const v = (await bougiesMarche(s, '4h', 42)).map((b) => b.c); let l = {}; try { l = JSON.parse(localStorage.getItem('g:petites')) || {}; } catch { /* vide */ } l[s] = { t: Date.now(), v }; try { localStorage.setItem('g:petites', JSON.stringify(l)); } catch { /* plus de place */ } f(v); } catch { /* pas de petite courbe, tant pis */ }
+    if (rafale < 1) { await new Promise((r) => setTimeout(r, 800)); continue; } const [s, f, n = 0] = file.shift(); rafale--;
+    try { const v = (await bougiesMarche(s, '4h', 42)).map((b) => b.c); let l = {}; try { l = JSON.parse(localStorage.getItem('g:petites')) || {}; } catch { /* vide */ } l[s] = { t: Date.now(), v }; try { localStorage.setItem('g:petites', JSON.stringify(l)); } catch { /* plus de place */ } f(v); } catch { if (n < 1) file.push([s, f, n + 1]); }
   }
   enRoute = false;
 }
@@ -86,8 +88,8 @@ async function surs(s, duree, B, kr) {
   return B;
 }
 /** Bougies, de la plus vieille à la plus récente. Binance d'abord, Kraken en secours. */
-export async function bougies(s, duree = '1d', combien = 1000) {
-  if (estMarche(s)) return garde(`b:${s}:${duree}:${combien}`, duree === '1d' ? 300 : 30, () => bougiesMarche(s, duree, combien));
+export async function bougies(s, duree = '1d', combien = 1000, age = 0) {
+  if (estMarche(s)) return garde(`b:${s}:${duree}:${combien}`, age || (duree === '1d' ? 300 : 30), () => bougiesMarche(s, duree, combien));
   return garde(`b:${s}:${duree}:${combien}`, duree === '1d' ? 300 : 30, async () => {
     const connu = s === 'BTC' || s === 'ETH' || (await cryptos()).find((c) => c.s === s)?.direct;
     try {
@@ -146,7 +148,7 @@ const sujet = (x) => { const [type, coin, interval] = x.split('|'); return inter
 const marchesDirect = new Direct({ adresse: 'wss://api.hyperliquid.xyz/ws', coeur: '{"method":"ping"}',
   demander: (w, plus, moins) => { for (const x of moins) envoyer(w, { method: 'unsubscribe', subscription: sujet(x) }); for (const x of plus) envoyer(w, { method: 'subscribe', subscription: sujet(x) }); },
   lire: ({ channel, data: d }) => (channel === 'candle' ? [`candle|${d.s}|${d.i}`, { e: 'kline', s: d.s + 'USDT', k: { i: d.i, t: d.t, o: d.o, h: d.h, l: d.l, c: d.c, q: d.v * d.c } }]
-    : channel === 'activeAssetCtx' ? [`activeAssetCtx|${d.coin}`, { e: 'prix', s: d.coin + 'USDT', c: d.ctx.markPx, o: d.ctx.prevDayPx }] : []) });
+    : channel === 'activeAssetCtx' && Math.abs(d.ctx.markPx / d.ctx.oraclePx - 1) <= .03 ? [`activeAssetCtx|${d.coin}`, { e: 'prix', s: d.coin + 'USDT', c: d.ctx.markPx, o: d.ctx.prevDayPx }] : []) });
 export const direct = { suivre(qui, flux, f) { cryptosDirect.suivre(qui, flux.filter((x) => !x.includes('|')), f); marchesDirect.suivre(qui, flux.filter((x) => x.includes('|')), f); } };
 export const fluxPrix = (s) => (estMarche(s) ? `activeAssetCtx|${s}` : `${s.toLowerCase()}usdt@miniTicker`), fluxBougie = (s, d) => (estMarche(s) ? `candle|${s}|${d}` : `${s.toLowerCase()}usdt@kline_${d}`);
 export const lireBougie = (d) => ({ t: d.k.t, o: +d.k.o, h: +d.k.h, l: +d.k.l, c: +d.k.c, v: +d.k.q });

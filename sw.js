@@ -4,7 +4,7 @@ self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || !u.href.startsWith(self.registration.scope)) return;
+  if (e.request.method !== 'GET' || !u.href.startsWith(self.registration.scope) || u.pathname.endsWith('/version.json')) return;
   e.respondWith((async () => {
     const boite = await caches.open(GARDE);
     try { const r = await fetch(e.request.mode === 'navigate' ? u.href : e.request, { cache: 'no-cache' }); if (r.ok) boite.put(u.origin + u.pathname, r.clone()); return r; }
