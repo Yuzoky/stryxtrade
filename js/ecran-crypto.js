@@ -1,0 +1,145 @@
+// La page d'une crypto : grande courbe en direct, figures dessinées, suite probable, et bouton pour parier (argent fictif).
+import { Courbe, prix, pourcent } from './courbe.js';
+import * as X from './donnees.js';
+import * as A from './compte.js';
+import { h, icone, verre, logo, dire, grand } from './ui.js';
+import { aller, couleur, effets, faits, fie, pastilles, prixVus, surCent } from './commun.js';
+import { SIGNAUX, verdict } from './mots.js';
+import { chargerModele, M } from './modele.js';
+import { ressemblants, histoires, zone, SUITE } from './suite.js';
+import { signaux, moyenne } from './signaux.js';
+import { dessins } from './analyse.js';
+import { fenetrePari } from './ecran-jouer.js';
+
+const age = (j) => (j < 1 ? `${Math.max(1, Math.round(j * 24))} heures` : j < 60 ? `${Math.round(j)} jours` : `${Math.round(j / 30)} mois`);
+let MESURES = null; const chargerMesures = async () => (MESURES ??= await (await fetch('suite.json')).json());
+const bloc = (titre, ...x) => verre('section.feuille', {}, { haut: 10 }, h('div.pile', h('h2', titre), ...x));
+
+export function crypto(E, [a, pool]) {
+  const jeton = !!pool, sigle = jeton ? null : String(a || 'BTC').toUpperCase(), durees = jeton ? { '15m': '15 min', '1h': '1 h', '4h': '4 h', '1d': '1 jour' } : X.DUREES;
+  let duree = jeton ? '1h' : '1d', suite = null, B = [], info = { s: sigle, nom: sigle || 'Jeton', logo: '' }, demande = 0, fini = false;
+  const voir = { dessins: true, suite: true, moyennes: false, neon: localStorage.getItem('mode') === 'neon' };
+
+  const toile = h('canvas', { role: 'img', 'aria-label': 'Courbe du prix' }), P = h('span.gros', '…'), V = h('b'), lecture = h('div.lecture'), titre = h('h1', info.nom), image = h('span'), cote = h('div');
+  const coeur = h('button.case', { 'aria-label': 'Favori', onclick: () => { const f = A.compte().favoris, i = f.indexOf(sigle); if (i < 0) f.push(sigle); else f.splice(i, 1); A.garder(); marquer(); } }, icone('coeur'));
+  const marquer = () => { const oui = A.compte().favoris.includes(sigle); coeur.classList.toggle('aime', oui); coeur.setAttribute('aria-pressed', String(oui)); };
+  marquer();
+
+  const c = new Courbe(toile, { mode: voir.neon ? 'neon' : '', effets: effets(), marge: 8 });
+  const jours = () => duree === '1d' || duree === '1w';
+  c.sur('viser', (b) => {
+    if (!b) return lecture.replaceChildren(h('span', voir.suite && suite ? 'À droite : les suites possibles et leur chance.' : 'Garde le doigt appuyé pour lire une bougie.'));
+    const quand = new Date(b.t).toLocaleString('fr-FR', jours() ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    lecture.replaceChildren(h('span', quand), h('span', `Haut ${prix(b.h)}`), h('span', `Bas ${prix(b.l)}`), h('span', `Fin ${prix(b.c)}`), h('span', { class: couleur(b.c - b.o) }, pourcent(b.c / b.o - 1)));
+  });
+
+  const choixDuree = h('div.place');
+  const poserDuree = () => choixDuree.replaceChildren(pastilles(durees, duree, (k) => { duree = k; charger(); }, 'Durée d’une bougie'));
+  poserDuree();
+  function bascule(k, texte, ic) {
+    const b = h('button.pastille', { onclick: () => { voir[k] = !voir[k]; peindre(); if (k === 'neon') { localStorage.setItem('mode', voir.neon ? 'neon' : 'bougies'); c.o.mode = voir.neon ? 'neon' : ''; c.demander(); } else decorer(true); } }, icone(ic), texte);
+    const peindre = () => { b.classList.toggle('actif', voir[k]); b.setAttribute('aria-pressed', String(voir[k])); }; peindre(); return b;
+  }
+  const parier = (sens) => (B.length ? fenetrePari(info, sens, () => prixVus.get(sigle) || B.at(-1).c) : dire('Le prix arrive, une seconde.'));
+
+  E.append(
+    h('div.ligne', h('button.case', { 'aria-label': 'Retour', onclick: () => (history.length > 1 ? history.back() : aller('/marche')) }, icone('retour')), image, h('div.place', titre), sigle && coeur),
+    h('div.prix', P, V),
+    h('div.large', h('div',
+      verre('section.cadre', {}, (L) => ({ haut: Math.min(14, L * .02), bas: Math.min(18, L * .03) }),
+        h('div.outils', choixDuree), toile, lecture,
+        h('div.outils', h('div.pastilles.libre', bascule('neon', 'Néon', 'marche'), bascule('dessins', 'Figures', 'crayon'), bascule('suite', 'La suite', 'avenir'), bascule('moyennes', 'Moyennes', 'moyennes')))),
+      sigle && h('div.deux.colle', h('button.bouton.vert', { onclick: () => parier(1) }, icone('haut'), 'Ça va monter'), h('button.bouton.rouge', { onclick: () => parier(-1) }, icone('bas'), 'Ça va baisser'))), cote));
+  c.ecoutes.viser(null);
+
+  function tete(p, ouv) {
+    P.textContent = `${prix(p)} $`; document.title = `${prix(p)} $ ${info.nom}`;
+    if (ouv) { V.textContent = `${pourcent(p / ouv - 1)} sur 24 h`; V.className = couleur(p / ouv - 1); }
+  }
+  function decorer(animer) {
+    const D = voir.dessins && B.length > 40 ? dessins(B) : [], n = B.length - 1;
+    for (const p of sigle ? A.compte().positions.filter((x) => x.s === sigle) : []) {
+      const i = Math.max(0, B.findLastIndex((b) => b.t <= p.quand)), trait = (y, texte, couleur2) => D.push({ type: 'ligne', i1: i, p1: y, i2: n, couleur: couleur2, pointille: true, texte, epais: 1.3 });
+      D.push({ type: 'note', i1: i, p1: p.entree, texte: p.sens > 0 ? 'Ton pari : hausse' : 'Ton pari : baisse', couleur: 'blanc', cote: p.sens > 0 ? 'bas' : 'haut' });
+      if (p.stop) trait(p.stop, 'Stop', 'rose'); if (p.but) trait(p.but, 'Objectif', 'vert');
+    }
+    c.dessiner(D, { animer });
+    const f = B.map((b) => b.c); c.lignes = voir.moyennes ? [{ valeurs: moyenne(f, 50), couleur: '#7f9bff' }, { valeurs: moyenne(f, 200), couleur: '#ffc060' }] : [];
+    const t = voir.suite && suite; c.prevoir(t ? dessinSuite() : null);
+    if (animer && c.L) { const avant = Math.min(95, Math.round(c.L / 6.5)); c.largeur = Math.min(26, (c.L - c.axeL) / (avant + (t ? 32 : 6))); c.droite = t ? 31 : 5; }
+    c.demander(); c.ecoutes.viser(null);
+  }
+
+  /** Prépare la suite possible : les vrais moments du passé qui ressemblent le plus à la courbe affichée. */
+  async function prevoir(moi) {
+    const finies = B.slice(0, -1), mesure = MESURES?.[duree]; suite = null; if (!mesure) return;
+    const autres = await Promise.all(['BTC', 'ETH'].filter((x) => x !== sigle).map((x) => X.bougies(x, duree, 1000).then((b) => ({ nom: x, B: b.slice(0, -1) })).catch(() => null))); if (fini || moi !== demande) return;
+    const R = ressemblants(finies, [{ nom: sigle || info.nom, B: finies }, ...autres.filter(Boolean)]); if (R) suite = { R, H: histoires(R), mesure };
+  }
+  /** Chance que ça monte : mesurée sur le passé (tests/mesurer-suite.mjs). Rien si on a trop peu de périodes pour le savoir. */
+  const chance = () => { const { H, mesure: m } = suite; return m.epoques < 50 ? null : m.chance.base + m.chance.poids * H.montent / H.total; };
+  function dessinSuite() {
+    const p = B.at(-1).c, { R, H, mesure } = suite, p1 = chance(), chemin = (m) => m.chemin.map((x) => x * p);
+    const histoire = (m, sens, nb) => m && { prix: chemin(m), sens, fort: true, couleur: sens > 0 ? '#1cf2a4' : '#ff5c80', texte: `${sens > 0 ? 'Monte' : 'Baisse'}${nb == null ? '' : ` : ${surCent(nb)}`}` };
+    const l = [histoire(H.monte, 1, p1), histoire(H.baisse, -1, p1 == null ? null : 1 - p1)].filter(Boolean);
+    return { bandes: zone(p, R.agite, mesure.z), fantomes: R.moments.map(chemin), histoires: l };
+  }
+
+  async function charger() {
+    const moi = ++demande; lecture.replaceChildren(h('span', 'Je charge la courbe…')); X.direct.suivre('crypto', []);
+    try {
+      const [b] = await Promise.all([jeton ? X.bougiesJeton(a, pool, duree) : X.bougies(sigle, duree, 1000), chargerModele(), chargerMesures()]);
+      if (fini || moi !== demande) return; if (!b.length) throw new Error('aucune bougie'); B = b; await prevoir(moi).catch(() => {}); if (fini || moi !== demande) return;
+    } catch (e) {
+      if (!fini && moi === demande) lecture.replaceChildren(h('span', `Cette courbe n’arrive pas (${e.message}).`), h('button.lien', { onclick: charger }, 'Réessayer')); return;
+    }
+    c.charger(B); if (!jeton) { prixVus.set(sigle, B.at(-1).c); tete(B.at(-1).c); } decorer(true); raconter().catch(() => {});
+    if (sigle) X.direct.suivre('crypto', [X.fluxBougie(sigle, duree), X.fluxPrix(sigle)], (d) => {
+      if (d.e === 'kline') { if (d.k.i !== duree) return; const avant = B.length; c.vivre(X.lireBougie(d)); if (B.length !== avant) { const moi = demande; prevoir(moi).then(() => { if (moi === demande) { decorer(false); raconter().catch(() => {}); } }); } } else { prixVus.set(sigle, +d.c); tete(+d.c, +d.o); }
+    });
+  }
+
+  function blocSuite() {
+    if (!suite) return bloc('La suite possible', h('p.doux', 'Cette courbe est trop récente : il faut plus de passé pour chercher des moments ressemblants.'));
+    const { R, H, mesure: m } = suite, p1 = chance(), z = zone(B.at(-1).c, R.agite, m.z), bout = B.at(-1).t + SUITE * (B.at(-1).t - B.at(-2).t), long = duree === '1d' || duree === '1w', quand = (t, o) => new Date(t).toLocaleString('fr-FR', o);
+    const fin = quand(bout, long ? { day: 'numeric', month: 'long' } : { weekday: 'long', hour: '2-digit', minute: '2-digit' }), creux = (x) => { const k = x.chemin.indexOf(Math.min(1, ...x.chemin)); return k; };
+    const k = H.monte ? creux(H.monte) : -1, rebond = k >= 0 && B.at(-1).t + (k + 1) * (B.at(-1).t - B.at(-2).t);
+    return bloc('La suite possible',
+      h('p', p1 == null ? 'Pas assez de passé sur cette durée pour donner une chance sérieuse.' : h('b', `Chance que ça monte : ${surCent(p1)}. Que ça baisse : ${surCent(1 - Math.round(p1 * 100) / 100)}.`)),
+      h('p.doux', 'Les chemins dessinés sont la vraie suite des 20 moments du passé qui ressemblent le plus à cette courbe.'),
+      faits([[`Le ${fin}, à ${surCent(m.dans_90)} de chance`, `de ${prix(z[0].at(-1))} à ${prix(z[4].at(-1))} $`], H.monte && ['Si ça monte', `${prix(H.monte.chemin.at(-1) * B.at(-1).c)} $ (${pourcent(H.monte.chemin.at(-1) - 1)})`], rebond && ['Dans ce cas, le creux serait vers', quand(rebond, long ? { day: 'numeric', month: 'long' } : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })], H.baisse && ['Si ça baisse', `${prix(H.baisse.chemin.at(-1) * B.at(-1).c)} $ (${pourcent(H.baisse.chemin.at(-1) - 1)})`]]),
+      h('p.avis', `Testé sur ${m.cas.toLocaleString('fr-FR')} moments passés. La zone de prix était bonne dans ${surCent(m.dans_90)} des cas. Deviner le sens avec les moments ressemblants n’a réussi que dans ${surCent(m.sens_juste)} des cas, comme à pile ou face.`),
+      fie(() => ({
+        'Les prix': `Les ${B.length.toLocaleString('fr-FR')} dernières bougies de ${info.nom}${jeton ? ' (GeckoTerminal)' : ' sur Binance, en direct'}, plus celles du Bitcoin et de l’Ethereum.`,
+        'Les chemins': `L’appli compare la forme des 60 dernières bougies avec ${duree === '1w' ? 'les semaines' : 'les moments'} du passé. Elle garde les 20 plus proches, jamais deux de la même époque, et dessine leur vraie suite.`,
+        'La chance': p1 == null ? 'Elle n’est pas donnée ici : il n’y a pas assez de passé pour la mesurer sérieusement.' : `${surCent(m.monte)} des ${m.cas.toLocaleString('fr-FR')} moments testés sur cette durée ont fini plus haut. Les moments ressemblants changent ce chiffre ${m.chance.poids > .01 ? 'un tout petit peu' : 'de zéro'}, parce que dans nos tests ils n’aidaient ${m.chance.poids > .01 ? 'presque pas' : 'pas'} à deviner.`,
+        'La zone': `C’est de combien la courbe bouge d’habitude, calculé sur ses 60 dernières bougies. Elle contenait le vrai prix dans ${surCent(m.dans_90)} des cas, sur une période jamais vue par le calcul.`,
+        'Ce que ça ne sait pas': 'Les nouvelles, les lois, les piratages, les gros acheteurs. Un seul message peut tout changer.',
+      })),
+      h('p.pale', `Les plus ressemblants : ${R.moments.slice(0, 3).map((x) => `${x.nom} ${quand(x.quand, long ? { month: 'long', year: 'numeric' } : { day: 'numeric', month: 'long' })} (${pourcent(x.chemin.at(-1) - 1, 0)} après)`).join(', ')}.`));
+  }
+  async function raconter() {
+    if (jeton) return cote.replaceChildren(bloc('Avant d’y croire', h('p.avis.danger', 'Ce jeton n’est sur aucune grande plateforme. Son prix peut tomber à zéro en quelques secondes, et parfois on ne peut même pas le revendre.'),
+      info.liquide != null && faits([['Argent disponible pour échanger', grand(info.liquide)], ['Échangé en 24 h', grand(info.volume)], info.age != null && ['Âge', age(info.age)], ['Achats et ventes en 24 h', `${info.achats} et ${info.ventes}`]])), blocSuite());
+    const moi = demande, J = duree === '1d' ? B : await X.bougies(sigle, '1d', 1000); if (fini || moi !== demande) return;
+    const sig = signaux(J.slice(0, -1)), hasard = M.signaux.au_hasard[30].tout.hausse;
+    cote.replaceChildren(blocSuite(),
+      bloc('Ce qu’on voit aujourd’hui', ...(sig.length ? sig.map((k) => {
+        const m = M.signaux[k]?.[30].tout, [mot, cl] = verdict(m);
+        return h('div.signal', h('h3', SIGNAUX[k][0]), h('p.doux', SIGNAUX[k][1]), m && h('p.pale', h('b', { class: cl }, `30 jours après : ${mot}.`), ` Le prix avait monté dans ${surCent(m.hausse)} des ${m.cas.toLocaleString('fr-FR')} cas.`));
+      }) : [h('p.doux', 'Aucun signal connu sur la dernière bougie terminée.')]), h('p.avis', `Pour comparer : un jour pris au hasard, le prix a monté 30 jours après dans ${surCent(hasard)} des cas, frais payés.`), fie(() => ({
+        'Les signaux': 'Des règles de calcul fixes, appliquées à la dernière bougie d’un jour terminée. La bougie d’aujourd’hui n’est jamais utilisée.',
+        'La réussite': `${M.etude.cryptos} séries de prix de Binance, du ${new Date(M.etude.du).toLocaleDateString('fr-FR')} au ${new Date(M.etude.au).toLocaleDateString('fr-FR')}, dont ${M.etude.retirees} qui n’existent plus. Les frais sont comptés.`,
+        '« Pas d’avantage prouvé »': 'Après ce signal, le prix n’a pas fait mieux que la moyenne des autres cryptos le même jour, ou l’écart peut venir du hasard.',
+      }))));
+  }
+
+  const trouver = jeton ? Promise.all([X.reprises().catch(() => []), X.nouveaux().catch(() => [])]).then((l) => l.flat().find((x) => x.pool === pool)) : X.cryptos().then((l) => l.find((x) => x.s === sigle));
+  trouver.then((x) => {
+    if (!x || fini) return; info = x; titre.textContent = x.nom; image.replaceChildren(logo(x));
+    if (jeton) { tete(x.prix, x.j1 ? x.prix / (1 + x.j1) : 0); raconter(); } else tete(prixVus.get(sigle) || x.prix, x.ouv);
+  }).catch(() => {});
+  charger();
+  const maj = () => B.length && decorer(false); addEventListener('compte', maj);
+  return () => { fini = true; document.title = 'STRYXTRADE'; c.detruire(); X.direct.suivre('crypto', []); removeEventListener('compte', maj); };
+}
