@@ -68,11 +68,28 @@ export function lecon(E, [id]) {
   montrer(); return () => c.detruire();
 }
 
+// Le bouton « Mettre à jour » : dans l'appli Android il télécharge la version publiée, sur le web il recharge la page.
+function miseAJour() {
+  const texte = h('p.pale', 'L’appli regarde aussi toute seule quand tu l’ouvres.'), bouton = h('button.bouton', { onclick: chercher }, 'Mettre à jour');
+  const lire = async (u) => (await (await fetch(u, { cache: 'no-store' })).json()).version, joli = (v) => v.replace(/^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)\d\d$/, 'du $3/$2/$1 à $4 h $5');
+  let ici = null; lire('version.json').then((v) => { ici = v; texte.textContent = `Ta version est celle ${joli(v)}. L’appli regarde aussi toute seule quand tu l’ouvres.`; }).catch(() => {});
+  async function chercher() {
+    bouton.disabled = true; bouton.textContent = 'Je regarde…'; const P = window.Capacitor?.Plugins?.MiseAJour;
+    try {
+      const etat = P ? (await P.chercher()).etat : (await lire('version.json')) === ici ? 'a-jour' : 'prete';
+      if (etat === 'prete') { texte.textContent = 'Nouvelle version trouvée, je l’ouvre.'; return setTimeout(() => P ? P.appliquer() : location.reload(), 900); }
+      texte.textContent = etat === 'a-jour' ? `Tu as déjà la dernière version${ici ? ', celle ' + joli(ici) : ''}.` : 'La mise à jour n’a pas pu se télécharger. Vérifie Internet, puis réessaie.';
+    } catch { texte.textContent = 'La mise à jour n’a pas pu se télécharger. Vérifie Internet, puis réessaie.'; }
+    bouton.disabled = false; bouton.textContent = 'Mettre à jour';
+  }
+  return [h('h2', 'Mises à jour'), texte, bouton];
+}
+
 export function reglages(E) {
   const C = A.compte(), etude = h('p.doux');
   E.append(entete('Réglages'),
     verre('section.feuille', {}, { haut: 12 }, h('div.pile', h('h2', 'Mon compte'), h('div.ligne', avatar(C.avatar, 48), h('div.place', h('b', C.pseudo || 'Pas encore de compte'), C.pseudo && h('p.pale', `${argent(C.depart)} fictifs au départ`)), h('button.bouton', { onclick: () => fenetreCompte(rafraichir) }, C.pseudo ? 'Modifier' : 'Créer')),
-      h('h2', 'Effets'), pastilles({ net: 'Net', doux: 'Doux', complet: 'Complet' }, niveauEffets(), (k) => { localStorage.setItem('effets', k); dispatchEvent(new Event('effets')); }, 'Effets'), h('p.pale', 'Net enlève le flou, la transparence et les animations. Plus léger pour la batterie.'))),
+      ...miseAJour(), h('h2', 'Effets'), pastilles({ net: 'Net', doux: 'Doux', complet: 'Complet' }, niveauEffets(), (k) => { localStorage.setItem('effets', k); dispatchEvent(new Event('effets')); }, 'Effets'), h('p.pale', 'Net enlève le flou, la transparence et les animations. Plus léger pour la batterie.'))),
     verre('section.feuille', {}, { haut: 10 }, h('div.pile', h('h2', 'D’où viennent les chiffres'), h('p.doux', 'Prix en direct : Binance, et Kraken en secours. Noms et logos : CoinGecko. Marché : CoinPaprika. Humeur : alternative.me. Jetons : GeckoTerminal et DexScreener.'), etude,
       h('p.avis', 'Cette appli sert à apprendre. Elle ne donne pas de conseil personnel, n’achète rien et ne se connecte à aucun compte. Une crypto peut perdre toute sa valeur : n’y mets jamais d’argent dont tu as besoin.'))));
   chargerModele().then((m) => { const jour = (d) => new Date(d).toLocaleDateString('fr-FR'); etude.textContent = `Chances : ${m.etude.cryptos} séries de prix du ${jour(m.etude.du)} au ${jour(m.etude.au)}, dont ${m.etude.retirees} qui n’existent plus, frais compris.`; }).catch(() => {});
