@@ -88,3 +88,7 @@ dialog .dedans { padding: 34px 20px calc(22px + var(--safe-area-inset-bottom, en
 
 .nouvelle { position: fixed; z-index: 60; left: 50%; translate: -50% 0; top: calc(12px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))); max-width: calc(100vw - 32px); padding: 13px 20px; border-radius: 16px; background: #fff; color: #111014; font-weight: 700; box-shadow: 0 12px 40px rgba(0,0,0,.5); }
 .source { color: #b9c8ff; text-decoration: underline; text-underline-offset: 3px; } .logo.teinte { font-size: 11px; background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 1.5px currentColor; }
+
+.familles { margin-bottom: 16px; } .petite { display: contents; } .source { font-size: 14px; } .pro { padding: 13px 0; border-bottom: 1px solid var(--trait); display: grid; gap: 5px; } .pro:last-child { border: 0; padding-bottom: 0; } .pro .ligne { align-items: baseline; } .pro h3 { overflow-wrap: anywhere; } .sens { font-weight: 650; white-space: nowrap; font-size: 14px; } .prudence { color: var(--ambre); } .stable { color: var(--doux); }
+.point { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; } .point .i { width: 18px; height: 18px; margin-top: 2px; } .balance { display: grid; grid-auto-flow: column; gap: 4px; } .balance i { height: 8px; border-radius: 4px; background: rgba(255,255,255,.16); } .balance .h { background: var(--hausse); } .balance .b { background: var(--baisse); }
+.rang .place .pale { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

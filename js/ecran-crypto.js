@@ -3,7 +3,9 @@ import { Courbe, prix, pourcent } from './courbe.js';
 import * as X from './donnees.js';
 import * as A from './compte.js';
 import { h, icone, verre, logo, dire, grand } from './ui.js';
-import { aller, couleur, effets, faits, fie, pastilles, prixVus, surCent } from './commun.js';
+import { aller, chiffre, couleur, effets, faits, fie, montant, pastilles, prixVus, surCent } from './commun.js';
+import { estMarche, ficheMarche } from './marches.js';
+import { avisSur, chargerAvis, explique, unAvis, uneRegle } from './ecran-avis.js';
 import { SIGNAUX, verdict } from './mots.js';
 import { chargerModele, M } from './modele.js';
 import { ressemblants, histoires, zone, SUITE } from './suite.js';
@@ -12,12 +14,13 @@ import { dessins } from './analyse.js';
 import { fenetrePari } from './ecran-jouer.js';
 
 const age = (j) => (j < 1 ? `${Math.max(1, Math.round(j * 24))} heures` : j < 60 ? `${Math.round(j)} jours` : `${Math.round(j / 30)} mois`);
-let MESURES = null; const chargerMesures = async () => (MESURES ??= await (await fetch('suite.json')).json());
+const MESURES = {}; const chargerMesures = async (f) => (MESURES[f] ??= await (await fetch(f)).json());
+const SUJETS = { BTC: ['btc', 'cryptos'], ETH: ['eth', 'cryptos'], SOL: ['sol', 'cryptos'] };
 const bloc = (titre, ...x) => verre('section.feuille', {}, { haut: 10 }, h('div.pile', h('h2', titre), ...x));
 
 export function crypto(E, [a, pool]) {
-  const jeton = !!pool, sigle = jeton ? null : String(a || 'BTC').toUpperCase(), durees = jeton ? { '15m': '15 min', '1h': '1 h', '4h': '4 h', '1d': '1 jour' } : X.DUREES;
-  let duree = jeton ? '1h' : '1d', suite = null, B = [], info = { s: sigle, nom: sigle || 'Jeton', logo: '' }, demande = 0, fini = false;
+  const jeton = !!pool, sigle = jeton ? null : estMarche(a) ? a : String(a || 'BTC').toUpperCase(), fiche = jeton ? null : ficheMarche(sigle), durees = jeton ? { '15m': '15 min', '1h': '1 h', '4h': '4 h', '1d': '1 jour' } : X.DUREES;
+  let duree = jeton ? '1h' : fiche ? '4h' : '1d', suite = null, B = [], info = fiche || { s: sigle, nom: sigle || 'Jeton', logo: '' }, mesures = null, demande = 0, fini = false;
   const voir = { dessins: true, suite: true, moyennes: false, neon: localStorage.getItem('mode') === 'neon' };
 
   const toile = h('canvas', { role: 'img', 'aria-label': 'Courbe du prix' }), P = h('span.gros', '…'), V = h('b'), lecture = h('div.lecture'), titre = h('h1', info.nom), image = h('span'), cote = h('div');
@@ -25,12 +28,12 @@ export function crypto(E, [a, pool]) {
   const marquer = () => { const oui = A.compte().favoris.includes(sigle); coeur.classList.toggle('aime', oui); coeur.setAttribute('aria-pressed', String(oui)); };
   marquer();
 
-  const c = new Courbe(toile, { mode: voir.neon ? 'neon' : '', effets: effets(), marge: 8 });
+  const c = new Courbe(toile, { mode: voir.neon ? 'neon' : '', effets: effets(), marge: 8, ecrire: (p) => chiffre(p, fiche) });
   const jours = () => duree === '1d' || duree === '1w';
   c.sur('viser', (b) => {
     if (!b) return lecture.replaceChildren(h('span', voir.suite && suite ? 'À droite : les suites possibles et leur chance.' : 'Garde le doigt appuyé pour lire une bougie.'));
     const quand = new Date(b.t).toLocaleString('fr-FR', jours() ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-    lecture.replaceChildren(h('span', quand), h('span', `Haut ${prix(b.h)}`), h('span', `Bas ${prix(b.l)}`), h('span', `Fin ${prix(b.c)}`), h('span', { class: couleur(b.c - b.o) }, pourcent(b.c / b.o - 1)));
+    lecture.replaceChildren(h('span', quand), h('span', `Haut ${chiffre(b.h, fiche)}`), h('span', `Bas ${chiffre(b.l, fiche)}`), h('span', `Fin ${chiffre(b.c, fiche)}`), h('span', { class: couleur(b.c - b.o) }, pourcent(b.c / b.o - 1)));
   });
 
   const choixDuree = h('div.place');
@@ -44,7 +47,7 @@ export function crypto(E, [a, pool]) {
 
   E.append(
     h('div.ligne', h('button.case', { 'aria-label': 'Retour', onclick: () => (history.length > 1 ? history.back() : aller('/marche')) }, icone('retour')), image, h('div.place', titre), sigle && coeur),
-    h('div.prix', P, V),
+    h('div.prix', P, V), fiche ? h('p.doux', { style: { marginTop: '6px' } }, fiche.quoi) : '',
     h('div.large', h('div',
       verre('section.cadre', {}, (L) => ({ haut: Math.min(14, L * .02), bas: Math.min(18, L * .03) }),
         h('div.outils', choixDuree), toile, lecture,
@@ -53,7 +56,7 @@ export function crypto(E, [a, pool]) {
   c.ecoutes.viser(null);
 
   function tete(p, ouv) {
-    P.textContent = `${prix(p)} $`; document.title = `${prix(p)} $ ${info.nom}`;
+    P.textContent = montant(p, fiche); document.title = `${montant(p, fiche)} ${info.nom}`;
     if (ouv) { V.textContent = `${pourcent(p / ouv - 1)} sur 24 h`; V.className = couleur(p / ouv - 1); }
   }
   function decorer(animer) {
@@ -72,9 +75,9 @@ export function crypto(E, [a, pool]) {
 
   /** Prépare la suite possible : les vrais moments du passé qui ressemblent le plus à la courbe affichée. */
   async function prevoir(moi) {
-    const finies = B.slice(0, -1), mesure = MESURES?.[duree]; suite = null; if (!mesure) return;
-    const autres = await Promise.all(['BTC', 'ETH'].filter((x) => x !== sigle).map((x) => X.bougies(x, duree, 1000).then((b) => ({ nom: x, B: b.slice(0, -1) })).catch(() => null))); if (fini || moi !== demande) return;
-    const R = ressemblants(finies, [{ nom: sigle || info.nom, B: finies }, ...autres.filter(Boolean)]); if (R) suite = { R, H: histoires(R), mesure };
+    const finies = B.slice(0, -1), mesure = mesures?.[duree]; suite = null; if (!mesure) return;
+    const autres = await Promise.all((fiche ? ['xyz:GOLD', 'xyz:SP500', 'xyz:CL'] : ['BTC', 'ETH']).filter((x) => x !== sigle).map((x) => X.bougies(x, duree, 1000).then((b) => ({ nom: ficheMarche(x)?.nom || x, B: b.slice(0, -1) })).catch(() => null))); if (fini || moi !== demande) return;
+    const R = ressemblants(finies, [{ nom: fiche?.nom || sigle || info.nom, B: finies }, ...autres.filter(Boolean)]); if (R) suite = { R, H: histoires(R), mesure };
   }
   /** Chance que ça monte : mesurée sur le passé (tests/mesurer-suite.mjs). Rien si on a trop peu de périodes pour le savoir. */
   const chance = () => { const { H, mesure: m } = suite; return m.epoques < 50 ? null : m.chance.base + m.chance.poids * H.montent / H.total; };
@@ -85,10 +88,11 @@ export function crypto(E, [a, pool]) {
     return { bandes: zone(p, R.agite, mesure.z), fantomes: R.moments.map(chemin), histoires: l };
   }
 
+  const trouver = jeton ? Promise.all([X.reprises().catch(() => []), X.nouveaux().catch(() => [])]).then((l) => l.flat().find((x) => x.pool === pool)) : (fiche ? X.marches() : X.cryptos()).then((l) => l.find((x) => x.s === sigle));
   async function charger() {
     const moi = ++demande; lecture.replaceChildren(h('span', 'Je charge la courbe…')); X.direct.suivre('crypto', []);
     try {
-      const [b] = await Promise.all([jeton ? X.bougiesJeton(a, pool, duree) : X.bougies(sigle, duree, 1000), chargerModele(), chargerMesures()]);
+      const [b, , m] = await Promise.all([jeton ? trouver.catch(() => null).then((x) => X.bougiesJeton(a, pool, duree, x?.adresse)) : X.bougies(sigle, duree, 1000), chargerModele(), chargerMesures(fiche ? 'suite-marches.json' : 'suite.json'), chargerAvis()]); mesures = m;
       if (fini || moi !== demande) return; if (!b.length) throw new Error('aucune bougie'); B = b; await prevoir(moi).catch(() => {}); if (fini || moi !== demande) return;
     } catch (e) {
       if (!fini && moi === demande) lecture.replaceChildren(h('span', `Cette courbe n’arrive pas (${e.message}).`), h('button.lien', { onclick: charger }, 'Réessayer')); return;
@@ -100,17 +104,17 @@ export function crypto(E, [a, pool]) {
   }
 
   function blocSuite() {
-    if (!suite) return bloc('La suite possible', h('p.doux', 'Cette courbe est trop récente : il faut plus de passé pour chercher des moments ressemblants.'));
+    if (!suite) return bloc('La suite possible', h('p.doux', mesures?.[duree] ? 'Cette courbe est trop récente : il faut plus de passé pour chercher des moments ressemblants.' : 'Sur cette durée, il n’y a pas encore assez de passé pour mesurer une chance sérieuse. Essaie 15 min, 1 h ou 4 h.'));
     const { R, H, mesure: m } = suite, p1 = chance(), z = zone(B.at(-1).c, R.agite, m.z), bout = B.at(-1).t + SUITE * (B.at(-1).t - B.at(-2).t), long = duree === '1d' || duree === '1w', quand = (t, o) => new Date(t).toLocaleString('fr-FR', o);
     const fin = quand(bout, long ? { day: 'numeric', month: 'long' } : { weekday: 'long', hour: '2-digit', minute: '2-digit' }), creux = (x) => { const k = x.chemin.indexOf(Math.min(1, ...x.chemin)); return k; };
     const k = H.monte ? creux(H.monte) : -1, rebond = k >= 0 && B.at(-1).t + (k + 1) * (B.at(-1).t - B.at(-2).t);
     return bloc('La suite possible',
       h('p', p1 == null ? 'Pas assez de passé sur cette durée pour donner une chance sérieuse.' : h('b', `Chance que ça monte : ${surCent(p1)}. Que ça baisse : ${surCent(1 - Math.round(p1 * 100) / 100)}.`)),
       h('p.doux', 'Les chemins dessinés sont la vraie suite des 20 moments du passé qui ressemblent le plus à cette courbe.'),
-      faits([[`Le ${fin}, à ${surCent(m.dans_90)} de chance`, `de ${prix(z[0].at(-1))} à ${prix(z[4].at(-1))} $`], H.monte && ['Si ça monte', `${prix(H.monte.chemin.at(-1) * B.at(-1).c)} $ (${pourcent(H.monte.chemin.at(-1) - 1)})`], rebond && ['Dans ce cas, le creux serait vers', quand(rebond, long ? { day: 'numeric', month: 'long' } : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })], H.baisse && ['Si ça baisse', `${prix(H.baisse.chemin.at(-1) * B.at(-1).c)} $ (${pourcent(H.baisse.chemin.at(-1) - 1)})`]]),
-      h('p.avis', `Testé sur ${m.cas.toLocaleString('fr-FR')} moments passés. La zone de prix était bonne dans ${surCent(m.dans_90)} des cas. Deviner le sens avec les moments ressemblants n’a réussi que dans ${surCent(m.sens_juste)} des cas, comme à pile ou face.`),
+      faits([[`Le ${fin}, à ${surCent(m.dans_90)} de chance`, `de ${chiffre(z[0].at(-1), fiche)} à ${montant(z[4].at(-1), fiche)}`], H.monte && ['Si ça monte', `${montant(H.monte.chemin.at(-1) * B.at(-1).c, fiche)} (${pourcent(H.monte.chemin.at(-1) - 1)})`], rebond && ['Dans ce cas, le creux serait vers', quand(rebond, long ? { day: 'numeric', month: 'long' } : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })], H.baisse && ['Si ça baisse', `${montant(H.baisse.chemin.at(-1) * B.at(-1).c, fiche)} (${pourcent(H.baisse.chemin.at(-1) - 1)})`]]),
+      h('p.avis', `Testé sur ${m.cas.toLocaleString('fr-FR')} moments passés. En moyenne, ${fiche ? 'tous marchés mélangés' : 'toutes cryptos mélangées'}, la zone de prix était bonne dans ${surCent(m.dans_90)} des cas. Deviner le sens avec les moments ressemblants n’a réussi que dans ${surCent(m.sens_juste)} des cas, comme à pile ou face.`),
       fie(() => ({
-        'Les prix': `Les ${B.length.toLocaleString('fr-FR')} dernières bougies de ${info.nom}${jeton ? ' (GeckoTerminal)' : ' sur Binance, en direct'}, plus celles du Bitcoin et de l’Ethereum.`,
+        'Les prix': `Les ${B.length.toLocaleString('fr-FR')} dernières bougies de ${info.nom}${jeton ? ' (GeckoTerminal)' : fiche ? ' sur Hyperliquid, en direct' : ' sur Binance, en direct'}, plus celles ${fiche ? 'de l’or, du S&P 500 et du pétrole' : 'du Bitcoin et de l’Ethereum'}.`,
         'Les chemins': `L’appli compare la forme des 60 dernières bougies avec ${duree === '1w' ? 'les semaines' : 'les moments'} du passé. Elle garde les 20 plus proches, jamais deux de la même époque, et dessine leur vraie suite.`,
         'La chance': p1 == null ? 'Elle n’est pas donnée ici : il n’y a pas assez de passé pour la mesurer sérieusement.' : `${surCent(m.monte)} des ${m.cas.toLocaleString('fr-FR')} moments testés sur cette durée ont fini plus haut. Les moments ressemblants changent ce chiffre ${m.chance.poids > .01 ? 'un tout petit peu' : 'de zéro'}, parce que dans nos tests ils n’aidaient ${m.chance.poids > .01 ? 'presque pas' : 'pas'} à deviner.`,
         'La zone': `C’est de combien la courbe bouge d’habitude, calculé sur ses 60 dernières bougies. Elle contenait le vrai prix dans ${surCent(m.dans_90)} des cas, sur une période jamais vue par le calcul.`,
@@ -118,12 +122,17 @@ export function crypto(E, [a, pool]) {
       })),
       h('p.pale', `Les plus ressemblants : ${R.moments.slice(0, 3).map((x) => `${x.nom} ${quand(x.quand, long ? { month: 'long', year: 'numeric' } : { day: 'numeric', month: 'long' })} (${pourcent(x.chemin.at(-1) - 1, 0)} après)`).join(', ')}.`));
   }
+  function blocPros() {
+    const sujets = fiche ? fiche.avis : SUJETS[sigle] || ['cryptos'], { avis: l, regles } = avisSur(sujets); if (!l.length && !regles.length) return '';
+    return bloc('Ce que disent les pros', h('div', l.slice(0, 6).map(unAvis)), regles.length > 0 && h('div', h('h3', 'Ce que montrent les études'), regles.slice(0, 4).map(uneRegle)), h('p.avis', 'Des avis, pas des certitudes, et pas un conseil fait pour toi.'), explique());
+  }
   async function raconter() {
+    if (fiche) return cote.replaceChildren(blocPros(), blocSuite());
     if (jeton) return cote.replaceChildren(bloc('Avant d’y croire', h('p.avis.danger', 'Ce jeton n’est sur aucune grande plateforme. Son prix peut tomber à zéro en quelques secondes, et parfois on ne peut même pas le revendre.'),
       info.liquide != null && faits([['Argent disponible pour échanger', grand(info.liquide)], ['Échangé en 24 h', grand(info.volume)], info.age != null && ['Âge', age(info.age)], ['Achats et ventes en 24 h', `${info.achats} et ${info.ventes}`]])), blocSuite());
     const moi = demande, J = duree === '1d' ? B : await X.bougies(sigle, '1d', 1000); if (fini || moi !== demande) return;
     const sig = signaux(J.slice(0, -1)), hasard = M.signaux.au_hasard[30].tout.hausse;
-    cote.replaceChildren(blocSuite(),
+    cote.replaceChildren(blocPros(), blocSuite(),
       bloc('Ce qu’on voit aujourd’hui', ...(sig.length ? sig.map((k) => {
         const m = M.signaux[k]?.[30].tout, [mot, cl] = verdict(m);
         return h('div.signal', h('h3', SIGNAUX[k][0]), h('p.doux', SIGNAUX[k][1]), m && h('p.pale', h('b', { class: cl }, `30 jours après : ${mot}.`), ` Le prix avait monté dans ${surCent(m.hausse)} des ${m.cas.toLocaleString('fr-FR')} cas.`));
@@ -134,7 +143,6 @@ export function crypto(E, [a, pool]) {
       }))));
   }
 
-  const trouver = jeton ? Promise.all([X.reprises().catch(() => []), X.nouveaux().catch(() => [])]).then((l) => l.flat().find((x) => x.pool === pool)) : X.cryptos().then((l) => l.find((x) => x.s === sigle));
   trouver.then((x) => {
     if (!x || fini) return; info = x; titre.textContent = x.nom; image.replaceChildren(logo(x));
     if (jeton) { tete(x.prix, x.j1 ? x.prix / (1 + x.j1) : 0); raconter(); } else tete(prixVus.get(sigle) || x.prix, x.ouv);

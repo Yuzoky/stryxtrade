@@ -107,7 +107,7 @@ export class Courbe {
     if (this.o.axe) {
       const bas = this.prixA(this.prixH - 14), haut = this.prixA(14), voulu = (haut - bas) / Math.max(2, this.prixH / 62), dix = 10 ** Math.floor(Math.log10(voulu)), pas = [1, 2, 2.5, 5, 10].map((k) => k * dix).find((k) => k >= voulu);
       c.textAlign = 'left';
-      for (let p = Math.ceil(bas / pas) * pas; p < haut; p += pas) { const y = Math.round(this.y(p)) + .5; c.beginPath(); c.moveTo(0, y); c.lineTo(l, y); c.stroke(); c.fillText(prix(p), l + 8, y); }
+      for (let p = Math.ceil(bas / pas) * pas; p < haut; p += pas) { const y = Math.round(this.y(p)) + .5; c.beginPath(); c.moveTo(0, y); c.lineTo(l, y); c.stroke(); c.fillText((this.o.ecrire || prix)(p), l + 8, y); }
     }
     if (!this.o.temps) return;
     const saut = Math.max(1, Math.round(92 / this.largeur)), duree = this.bougies.length > 1 ? this.bougies[1].t - this.bougies[0].t : 864e5; c.textAlign = 'center';
@@ -210,11 +210,11 @@ export class Courbe {
     const { c, L } = this, k = this.bougies.at(-1), y = this.y(k.c), l = L - this.axeL, coul = k.c >= k.o ? COULEURS.hausse : COULEURS.baisse, f = this.flash ? borne(1 - (t - this.flash) / 600, 0, 1) : 0;
     if (!this.o.axe || y < 0 || y > this.prixH) return false;
     c.strokeStyle = coul; c.globalAlpha = .55; c.setLineDash([2, 4]); c.lineWidth = 1; c.beginPath(); c.moveTo(0, y); c.lineTo(l, y); c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
-    if (f && this.o.effets) { c.shadowColor = coul; c.shadowBlur = 18 * f; } c.fillStyle = coul; c.beginPath(); c.roundRect(l + 2, y - 10, this.axeL - 4, 20, 5); c.fill(); c.shadowBlur = 0; c.fillStyle = '#fff'; c.font = `650 11px ${POLICE}`; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(prix(k.c), l + 7, y + .5); return f > 0 && this.o.effets;
+    if (f && this.o.effets) { c.shadowColor = coul; c.shadowBlur = 18 * f; } c.fillStyle = coul; c.beginPath(); c.roundRect(l + 2, y - 10, this.axeL - 4, 20, 5); c.fill(); c.shadowBlur = 0; c.fillStyle = '#fff'; c.font = `650 11px ${POLICE}`; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText((this.o.ecrire || prix)(k.c), l + 7, y + .5); return f > 0 && this.o.effets;
   }
   peindreViseur() {
     const { c, L } = this, i = borne(this.indice(this.viseur.x), 0, this.bougies.length - 1), x = this.x(i), y = borne(this.viseur.y, 0, this.prixH), l = L - this.axeL; c.strokeStyle = 'rgba(255,255,255,.35)'; c.setLineDash([3, 4]); c.lineWidth = 1; c.beginPath(); c.moveTo(x, 0); c.lineTo(x, this.zoneH); c.moveTo(0, y); c.lineTo(l, y); c.stroke(); c.setLineDash([]);
-    if (this.o.axe) { c.fillStyle = '#2a2d3a'; c.beginPath(); c.roundRect(l + 2, y - 10, this.axeL - 4, 20, 5); c.fill(); c.fillStyle = '#fff'; c.font = `600 11px ${POLICE}`; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(prix(this.prixA(y)), l + 7, y + .5); }
+    if (this.o.axe) { c.fillStyle = '#2a2d3a'; c.beginPath(); c.roundRect(l + 2, y - 10, this.axeL - 4, 20, 5); c.fill(); c.fillStyle = '#fff'; c.font = `600 11px ${POLICE}`; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText((this.o.ecrire || prix)(this.prixA(y)), l + 7, y + .5); }
   }
 
   limite(d) { const vus = (this.L - this.axeL) / this.largeur; return borne(d, -(this.bougies.length - Math.min(8, vus / 2)), vus * .6); }

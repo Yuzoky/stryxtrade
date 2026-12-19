@@ -10,7 +10,9 @@ export const rafraichir = () => dispatchEvent(new HashChangeEvent('hashchange'))
 export const couleur = (x) => (x >= 0 ? 'hausse' : 'baisse');
 export const surCent = (x) => `${Math.round(x * 100)} %`; // une chance ou une réussite, en pourcentage
 /** Un prix avec la bonne unité : dollars, points d'indice, yens ou pour cent. */
-export const montant = (p, x) => { const u = x?.u || '$'; return `${x?.famille === 'monnaies' && u === '$' ? p.toLocaleString('fr-FR', { minimumFractionDigits: 4, maximumFractionDigits: 4 }) : x?.famille === 'taux' && u === '%' ? p.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 3 }) : prix(p)} ${u === 'pts' ? 'points' : u}`; };
+export const chiffre = (p, x) => { const u = x?.u || '$'; return p == null || !isFinite(p) ? '–' : x?.famille === 'monnaies' && u === '$' ? p.toLocaleString('fr-FR', { minimumFractionDigits: 4, maximumFractionDigits: 4 }) : x?.famille === 'taux' && u === '%' ? p.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 3 }) : prix(p); };
+export const unite = (x) => ({ pts: 'points' }[x?.u] || x?.u || '$');
+export const montant = (p, x) => `${chiffre(p, x)} ${unite(x)}`;
 export const lien = (url, texte) => { let ok = false; try { ok = new URL(url).protocol === 'https:'; } catch { /* pas une adresse */ } return ok ? h('a.source', { href: url, target: '_blank', rel: 'noopener noreferrer' }, texte) : h('span', texte); };
 export const faits = (paires) => h('dl.faits', paires.filter(Boolean).flatMap(([a, b]) => [h('dt', a), h('dd', b)]));
 export const entete = (titre, sous) => h('header', h('h1', titre), sous && h('p.doux', sous));

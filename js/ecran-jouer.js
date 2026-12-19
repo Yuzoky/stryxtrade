@@ -3,7 +3,8 @@ import { Courbe, prix, pourcent } from './courbe.js';
 import * as X from './donnees.js';
 import * as A from './compte.js';
 import { h, icone, verre, avatar, dire, fenetre, argent } from './ui.js';
-import { couleur, effets, entete, faits, pastilles, prixVus, rafraichir, surCent } from './commun.js';
+import { couleur, effets, entete, faits, montant, pastilles, prixVus, rafraichir, surCent } from './commun.js';
+import { ficheMarche } from './marches.js';
 
 const prixDe = (s) => prixVus.get(s), FRAIS_TOTAL = 2 * (A.FRAIS + A.GLISSE);
 
@@ -30,7 +31,7 @@ export function fenetrePari(x, sens, lirePrix) {
   const ok = h('button.bouton.plein', { class: sens > 0 ? 'vert' : 'rouge', onclick: lancer }, sens > 0 ? 'Parier sur la hausse' : 'Parier sur la baisse');
   function peindre() {
     const perte = mise * (stop / 100 + FRAIS_TOTAL), gain = mise * (but / 100 - FRAIS_TOTAL); ok.disabled = !(mise >= A.MIN && mise <= C.argent);
-    resume.replaceChildren(faits([['Prix maintenant', `${prix(lirePrix())} $`], ['Frais, aller et retour', argent(mise * FRAIS_TOTAL)],
+    resume.replaceChildren(faits([['Prix maintenant', montant(lirePrix(), ficheMarche(x.s))], ['Frais, aller et retour', argent(mise * FRAIS_TOTAL)],
       stop && ['Si le stop est touché', `${argent(-perte)} (${(perte / total * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} % de ton argent)`], but && ['Si l’objectif est atteint', argent(gain, true)], stop && but && ['Paris à gagner pour ne pas perdre', surCent(A.reussiteMini(gain, perte))]]));
   }
   champ.oninput = () => { mise = +champ.value.replace(/[^\d.,]/g, '').replace(',', '.') || 0; glisse.value = Math.round(mise / C.argent * 100); peindre(); };
@@ -67,12 +68,12 @@ export function jouer(E) {
   function fermer(p) { const f = A.fermer(p.id, prixDe(p.s)); dire(f ? `Pari fermé : ${argent(f.gain, true)} fictifs` : 'Le prix n’est pas encore arrivé.'); }
   function ouvert(p) {
     const q = prixDe(p.s), gain = q ? A.valeur(p, q) - p.mise : 0, fin = p.fin ? `, fin ${new Date(p.fin).toLocaleString('fr-FR', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : '';
-    return ligne(p, `${p.sens > 0 ? 'Hausse' : 'Baisse'} depuis ${prix(p.entree)} $${fin}`, h('span.d', h('b', { class: couleur(gain) }, q ? argent(gain, true) : '…'), h('span.pale', `mise ${argent(p.mise)}`)), h('button.case', { 'aria-label': `Fermer le pari ${p.nom}`, onclick: () => fermer(p) }, icone('fermer')));
+    return ligne(p, `${p.sens > 0 ? 'Hausse' : 'Baisse'} depuis ${montant(p.entree, ficheMarche(p.s))}${fin}`, h('span.d', h('b', { class: couleur(gain) }, q ? argent(gain, true) : '…'), h('span.pale', `mise ${argent(p.mise)}`)), h('button.case', { 'aria-label': `Fermer le pari ${p.nom}`, onclick: () => fermer(p) }, icone('fermer')));
   }
   function chiffres() {
     const b = A.bilan(prixDe); T.textContent = argent(b.total); G.textContent = `${pourcent(b.gain)} depuis le début`; G.className = couleur(b.gain);
     bilan.replaceChildren(faits([['Argent disponible', argent(b.argent)], ['Paris gagnés', b.finis ? `${b.gagnes} sur ${b.finis}` : 'aucun fini'], ['Frais déjà payés', argent(b.frais)], b.btc != null && ['Si tu avais juste gardé du Bitcoin', pourcent(b.btc)], C.recommence > 0 && ['Recommencé', `${C.recommence} fois`]]));
-    if (!ouverts.contains(document.activeElement)) ouverts.replaceChildren(...(C.positions.length ? C.positions.map(ouvert) : [h('p.doux', 'Ouvre une crypto et choisis « ça va monter » ou « ça va baisser ».')]));
+    if (!ouverts.contains(document.activeElement)) ouverts.replaceChildren(...(C.positions.length ? C.positions.map(ouvert) : [h('p.doux', 'Ouvre une crypto, l’or ou une action, et choisis « ça va monter » ou « ça va baisser ».')]));
   }
   function tout() {
     ouverts.replaceChildren(); chiffres();

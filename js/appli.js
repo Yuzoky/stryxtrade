@@ -8,11 +8,12 @@ import { niveauEffets, prixVus, rafraichir } from './commun.js';
 import { marche, cto } from './ecran-marche.js';
 import { crypto } from './ecran-crypto.js';
 import { jouer, entrainement, fenetreCompte } from './ecran-jouer.js';
+import { avis } from './ecran-avis.js';
 import { chances, apprendre, lecon, reglages } from './ecran-apprendre.js';
 
-const ROUTES = { marche, crypto, jeton: crypto, chances, apprendre, lecon, jouer, entrainement, cto, reglages };
+const ROUTES = { marche, crypto, jeton: crypto, chances, apprendre, lecon, jouer, entrainement, cto, reglages, avis };
 const PARENT = { crypto: 'marche', jeton: 'cto', lecon: 'apprendre' };
-const MENU = [['marche', 'Marché'], ['chances', 'Les chances'], ['jouer', 'Jouer', [['jouer', 'Mes paris'], ['entrainement', 'Devine la suite']]], ['apprendre', 'Apprendre'], ['cto', 'CTO et nouveaux']];
+const MENU = [['marche', 'Marché'], ['avis', 'Avis des pros'], ['chances', 'Les chances'], ['jouer', 'Jouer', [['jouer', 'Mes paris'], ['entrainement', 'Devine la suite']]], ['apprendre', 'Apprendre'], ['cto', 'CTO et nouveaux']];
 const E = $('#ecran'), panneau = $('#panneau'), barre = $('#barre'), voile = $('#voile'), paysage = new Paysage($('#paysage'));
 const petit = () => innerWidth < 900, solde = () => argent(A.bilan((s) => prixVus.get(s)).total);
 let ranger, page = '';
