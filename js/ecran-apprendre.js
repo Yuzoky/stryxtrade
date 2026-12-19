@@ -7,10 +7,18 @@ import { SIGNAUX, DANGERS } from './mots.js';
 import { chargerModele, M } from './modele.js';
 import { classement } from './analyse.js';
 import { LECONS } from './lecons.js';
+import { chargerLongs } from './conseil.js';
 import { fenetreCompte } from './ecran-jouer.js';
 
 export function chances(E) {
-  const z = h('div'); let fini = false; E.append(entete('Les chances', 'Pour les 30 prochains jours'), z);
+  const z = h('div'); let fini = false; const longs = h('div'); E.append(entete('Les chances', 'D’après le passé'), h('button.bouton.plein', { style: { marginTop: '14px' }, onclick: () => aller('/avis') }, 'Voir ce que prévoient les pros'), longs, z);
+  chargerLongs().then((D) => {
+    const S = { sp500: 'Bourse américaine', or: 'Or', petrole: 'Pétrole', gaz: 'Gaz naturel', euro: 'Euro contre dollar', yen: 'Dollar contre yen' }, H = { '1a': '1 an', '5a': '5 ans', '10a': '10 ans' };
+    longs.append(verre('section.feuille', {}, (L) => ({ haut: Math.min(24, L * .05) }), h('div.pile', h('div', h('h2', 'Et si on garde longtemps ?'), h('p.doux', 'Part des fois où le prix était plus haut après :')),
+      h('table.durees', h('thead', h('tr', h('th', ''), Object.values(H).map((t) => h('th', t)))), h('tbody', Object.entries(S).map(([k, nom]) => h('tr', h('th', nom), Object.keys(H).map((x) => { const v = D[k].horizons[x].tout.monte; return h('td', { class: v >= .6 ? 'hausse' : v < .45 ? 'baisse' : '' }, surCent(v)); }))))),
+      h('p.avis', `Même la bourse américaine a déjà perdu ${pourcent(-D.sp500.horizons['1a'].tout.pire, 0).replace('+', '')} en un an. Le passé ne promet rien.`),
+      fie(() => ({ 'Les chiffres': 'Historiques publics, mois par mois : bourse américaine depuis 1926 avec les dividendes, or depuis 1971, pétrole depuis 1986, gaz depuis 1997, euro depuis 1999, yen depuis 1971.', 'Ce qui manque': 'La hausse des prix de la vie, les frais et les impôts ne sont pas retirés. Les cryptos sont trop jeunes pour ce tableau.' })))));
+  }).catch(() => {});
   const rang = (x, sous, droite) => h('button.rang.quatre', { onclick: () => aller('/crypto/' + x.s) }, logo(x), h('span.place', h('b', x.nom), h('span.pale', sous)), mini(x.mini), h('span.d', droite));
   async function lancer() {
     const pas = h('p', '0 %'), a = attente('Je compare toutes les cryptos…'); a.append(pas); z.replaceChildren(a);
@@ -19,7 +27,7 @@ export function chances(E) {
       const K = M.chances[30].classement, dangers = liste.map((x) => [x, DANGERS.find((k) => x.sig.includes(k))]).filter(([, k]) => k), risque = new Set(dangers.map(([x]) => x.s));
       const haut = liste.filter((x) => x.groupe === 0 && !risque.has(x.s)), bas = liste.slice(-6).reverse(), note = (x) => h('b.note', String(x.note));
       z.replaceChildren(h('div.large',
-        verre('section.feuille', {}, (L) => ({ haut: Math.min(24, L * .05) }), h('div.pile', h('div', h('h2', 'Les mieux placées'), h('p.doux', 'Note sur 100, calculée chaque jour.')), h('div', haut.map((x) => rang(x, x.s, note(x)))), h('h2', 'Les moins bien placées'), h('div', bas.map((x) => rang(x, x.s, note(x)))))),
+        verre('section.feuille', {}, (L) => ({ haut: Math.min(24, L * .05) }), h('div.pile', h('div', h('h2', 'Cryptos : les mieux placées'), h('p.doux', 'Classement sur 100 pour les 30 prochains jours. 100 veut dire première, pas « 100 % de chance ».')), h('div', haut.map((x) => rang(x, x.s, note(x)))), h('h2', 'Les moins bien placées'), h('div', bas.map((x) => rang(x, x.s, note(x)))))),
         h('div',
           verre('section.feuille', {}, { haut: 10 }, h('div.pile', h('h2', 'Est-ce que ça marche ?'), h('p', 'Un peu, et seulement un peu. Résultats sur des années que le calcul n’avait jamais vues, 30 jours après :'),
             faits([['Les mieux placées, contre la moyenne', pourcent(K.groupes[0].mieux)], ['Les moins bien placées, contre la moyenne', pourcent(K.groupes[4].mieux)], ['Part des mieux placées qui ont monté', surCent(K.groupes[0].hausse)], ['Le Bitcoin, lui, avait monté dans', surCent(K.btc_hausse)]]),

@@ -2,7 +2,8 @@
 import { Courbe, prix, pourcent } from './courbe.js';
 import * as X from './donnees.js';
 import * as A from './compte.js';
-import { h, icone, verre, logo, dire, grand } from './ui.js';
+import { h, icone, verre, logo, dire, grand, argent, chargerLogos } from './ui.js';
+import { chargerLongs, methode, mouvement, point } from './conseil.js';
 import { aller, chiffre, couleur, effets, faits, fie, montant, pastilles, prixVus, surCent } from './commun.js';
 import { estMarche, ficheMarche } from './marches.js';
 import { avisSur, chargerAvis, explique, unAvis, uneRegle } from './ecran-avis.js';
@@ -88,7 +89,7 @@ export function crypto(E, [a, pool]) {
     return { bandes: zone(p, R.agite, mesure.z), fantomes: R.moments.map(chemin), histoires: l };
   }
 
-  const trouver = jeton ? Promise.all([X.reprises().catch(() => []), X.nouveaux().catch(() => [])]).then((l) => l.flat().find((x) => x.pool === pool)) : (fiche ? X.marches() : X.cryptos()).then((l) => l.find((x) => x.s === sigle));
+  const trouver = jeton ? Promise.all([X.reprises().catch(() => []), X.nouveaux().catch(() => [])]).then((l) => l.flat().find((x) => x.pool === pool)) : (fiche ? Promise.all([X.marches(), chargerLogos().catch(() => {})]).then(([l]) => l) : X.cryptos()).then((l) => l.find((x) => x.s === sigle));
   async function charger() {
     const moi = ++demande; lecture.replaceChildren(h('span', 'Je charge la courbe…')); X.direct.suivre('crypto', []);
     try {
@@ -126,13 +127,27 @@ export function crypto(E, [a, pool]) {
     const sujets = fiche ? fiche.avis : SUJETS[sigle] || ['cryptos'], { avis: l, regles } = avisSur(sujets); if (!l.length && !regles.length) return '';
     return bloc('Ce que disent les pros', h('div', l.slice(0, 6).map(unAvis)), regles.length > 0 && h('div', h('h3', 'Ce que montrent les études'), regles.slice(0, 4).map(uneRegle)), h('p.avis', 'Des avis, pas des certitudes, et pas un conseil fait pour toi.'), explique());
   }
+  /** Le point du moment : toujours calculé sur les jours, quelle que soit la durée affichée. */
+  async function blocPoint(J, sig) {
+    const [, gros, humeur] = await Promise.all([chargerLongs(), fiche?.fonds && ['matieres', 'monnaies'].includes(fiche.famille) ? X.fonds(fiche.fonds, fiche.famille === 'matieres').then((l) => l[0]).catch(() => null) : null, fiche ? null : X.humeur().then((l) => l[0]).catch(() => null)]);
+    const regles = h('div.pile', methode(fiche).map(([t, x]) => h('div', h('h3', t), h('p.doux', x))));
+    if (fiche?.famille === 'taux' && fiche.u === '%') return bloc('À quoi ça sert', regles);
+    const sujets = fiche ? fiche.avis : SUJETS[sigle] || ['cryptos'], R = point({ fiche, sigle, J, sig, avis: avisSur(sujets.slice(0, 1)).avis, fonds: gros, humeur, M }), C = A.compte(), p = J.at(-1).c, recul = Math.min(.5, Math.max(.01, 2 * mouvement(J) * Math.sqrt(5)));
+    const compte = [1, 0, -1].flatMap((s) => R.signes.filter(([x]) => x === s).map(() => h('i', { class: s > 0 ? 'h' : s < 0 ? 'b' : '' })));
+    return bloc('Le point du moment', h('b', R.mot), h('div.balance', { 'aria-hidden': 'true' }, compte),
+      h('div.pile', R.signes.map(([s, t]) => h('div.point', h('span', { class: s > 0 ? 'hausse' : s < 0 ? 'baisse' : 'doux', title: s > 0 ? 'Pour' : s < 0 ? 'Contre' : 'À savoir' }, icone(s > 0 ? 'haut' : s < 0 ? 'bas' : 'question')), h('p.doux', t)))), regles,
+      C.pseudo && h('div', h('h3', 'Pour t’entraîner'), h('p.doux', `Avec tes ${argent(C.argent)} fictifs, miser ${argent(Math.floor(A.miseRaisonnable(C.argent, p, p * (1 - recul))))} avec un stop à ${pourcent(-recul, 0)} ne risque qu’environ 1 % de ton argent.`)),
+      h('p.avis', 'Un résumé général pour apprendre, pas un conseil fait pour toi. N’investis jamais d’argent dont tu as besoin.'),
+      fie(() => ({ 'Les flèches': 'Verte : un signe pour. Rouge : un signe contre. Le point d’interrogation : bon à savoir, mais ça ne dit pas le sens.', 'La moyenne de 200 jours': 'Calculée sur les vraies bougies d’un jour.', 'Les pourcentages du passé': fiche ? 'Historiques publics : bourse américaine depuis 1926, or depuis 1971, pétrole depuis 1986, gaz depuis 1997, euro depuis 1999.' : 'Nos mesures sur Binance, frais compris.', 'Les gros fonds': gros && 'Les déclarations obligatoires à la CFTC, l’organisme public américain, une fois par semaine.', 'Ce qui n’est pas prouvé': 'Additionner ces signes n’a pas été testé sur le passé. C’est une façon de tout voir d’un coup, pas une machine à deviner.' })));
+  }
   async function raconter() {
-    if (fiche) return cote.replaceChildren(blocPros(), blocSuite());
+    if (fiche) { const moi = demande, J = await X.bougies(sigle, '1d', 1000).catch(() => []), p = J.length > 5 ? await blocPoint(J, []).catch(() => '') : ''; if (!fini && moi === demande) cote.replaceChildren(p, blocPros(), blocSuite()); return; }
     if (jeton) return cote.replaceChildren(bloc('Avant d’y croire', h('p.avis.danger', 'Ce jeton n’est sur aucune grande plateforme. Son prix peut tomber à zéro en quelques secondes, et parfois on ne peut même pas le revendre.'),
       info.liquide != null && faits([['Argent disponible pour échanger', grand(info.liquide)], ['Échangé en 24 h', grand(info.volume)], info.age != null && ['Âge', age(info.age)], ['Achats et ventes en 24 h', `${info.achats} et ${info.ventes}`]])), blocSuite());
     const moi = demande, J = duree === '1d' ? B : await X.bougies(sigle, '1d', 1000); if (fini || moi !== demande) return;
     const sig = signaux(J.slice(0, -1)), hasard = M.signaux.au_hasard[30].tout.hausse;
-    cote.replaceChildren(blocPros(), blocSuite(),
+    const pt = await blocPoint(J, sig).catch(() => ''); if (fini || moi !== demande) return;
+    cote.replaceChildren(pt, blocPros(), blocSuite(),
       bloc('Ce qu’on voit aujourd’hui', ...(sig.length ? sig.map((k) => {
         const m = M.signaux[k]?.[30].tout, [mot, cl] = verdict(m);
         return h('div.signal', h('h3', SIGNAUX[k][0]), h('p.doux', SIGNAUX[k][1]), m && h('p.pale', h('b', { class: cl }, `30 jours après : ${mot}.`), ` Le prix avait monté dans ${surCent(m.hausse)} des ${m.cas.toLocaleString('fr-FR')} cas.`));

@@ -91,4 +91,7 @@ dialog .dedans { padding: 34px 20px calc(22px + var(--safe-area-inset-bottom, en
 
 .familles { margin-bottom: 16px; } .petite { display: contents; } .source { font-size: 14px; } .pro { padding: 13px 0; border-bottom: 1px solid var(--trait); display: grid; gap: 5px; } .pro:last-child { border: 0; padding-bottom: 0; } .pro .ligne { align-items: baseline; } .pro h3 { overflow-wrap: anywhere; } .sens { font-weight: 650; white-space: nowrap; font-size: 14px; } .prudence { color: var(--ambre); } .stable { color: var(--doux); }
 .point { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; } .point .i { width: 18px; height: 18px; margin-top: 2px; } .balance { display: grid; grid-auto-flow: column; gap: 4px; } .balance i { height: 8px; border-radius: 4px; background: rgba(255,255,255,.16); } .balance .h { background: var(--hausse); } .balance .b { background: var(--baisse); }
-.rang .place .pale { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rang:not(.trois) .place .pale { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.logo.vrai { background: #f3f1ee; color: #15131a; } .marque { width: 21px; height: 21px; } .marque path { fill: currentColor; stroke: none; }
+.durees { width: 100%; border-collapse: collapse; } .durees th { text-align: left; font-weight: 550; color: var(--doux); } .durees th, .durees td { padding: 9px 0; border-bottom: 1px solid var(--trait); } .durees td, .durees thead th { text-align: right; } .durees td { font-weight: 650; } .durees tbody tr:last-child > * { border: 0; }

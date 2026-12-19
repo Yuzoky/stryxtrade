@@ -2,7 +2,7 @@
 import { Courbe, prix, pourcent } from './courbe.js';
 import * as X from './donnees.js';
 import * as A from './compte.js';
-import { h, icone, verre, logo, mini, attente, grand } from './ui.js';
+import { h, icone, verre, logo, mini, attente, grand, chargerLogos } from './ui.js';
 import { aller, chiffre, couleur, effets, entete, fie, montant, panne, pastilles, prixVus } from './commun.js';
 import { FAMILLES } from './marches.js';
 
@@ -64,7 +64,7 @@ export function marche(E, [choix]) {
 
   function charger() {
     liste.replaceChildren(attente());
-    (crypto ? X.cryptos() : X.marches().then((l) => l.filter((x) => x.famille === famille))).then((l) => { if (fini) return; tous = l; l.forEach((x) => prixVus.set(x.s, x.prix)); const b = l.find((x) => x.s === V1); if (b) tete(b.prix, b.ouv); peindre(); suivre(); }).catch((e) => !fini && panne(liste, e, charger));
+    (crypto ? X.cryptos() : Promise.all([X.marches(), chargerLogos().catch(() => {})]).then(([l]) => l.filter((x) => x.famille === famille))).then((l) => { if (fini) return; tous = l; l.forEach((x) => prixVus.set(x.s, x.prix)); const b = l.find((x) => x.s === V1); if (b) tete(b.prix, b.ouv); peindre(); suivre(); }).catch((e) => !fini && panne(liste, e, charger));
     X.bougies(V1, '1h', 168).then((B) => !fini && c.charger(B, { visibles: B.length + 4 })).catch(() => {});
   }
   charger();
